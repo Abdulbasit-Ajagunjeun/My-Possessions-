@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User specific settings and profile details",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "dateOfBirth": { "type": "string", "format": "date" },
+        "phoneNumber": { "type": "string" },
+        "location": { "type": "string" },
+        "trusteeName": { "type": "string" },
+        "trusteeEmail": { "type": "string" },
+        "trusteePhone": { "type": "string" },
+        "trusteeContact": { "type": "string" },
+        "isTrusteeLocked": { "type": "boolean" },
+        "missedCheckins": { "type": "number" },
+        "isAccountEscalated": { "type": "boolean" },
+        "beneficiaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "relationship": { "type": "string" },
+              "allocation": { "type": "string" },
+              "email": { "type": "string" },
+              "phoneNumber": { "type": "string" },
+              "contact": { "type": "string" }
+            }
+          }
+        },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "premium"] },
+        "stripeCustomerId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PropertyEntry": {
+      "title": "Property Record",
+      "description": "An individual property or asset record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "value": { "type": "number" },
+        "currency": { "type": "string" },
+        "dateAdded": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      },
+      "required": ["ownerId", "name", "category", "status", "currency", "dateAdded", "updatedAt"]
+    },
+    "HistoryLog": {
+      "title": "History Log",
+      "description": "A single change log entry",
+      "type": "object",
+      "properties": {
+        "field": { "type": "string" },
+        "oldValue": { "type": "string" },
+        "newValue": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile and settings"
+    },
+    "/users/{userId}/properties/{propertyId}": {
+      "schema": "PropertyEntry",
+      "description": "Collection of properties belonging to a user"
+    },
+    "/users/{userId}/properties/{propertyId}/history/{logId}": {
+      "schema": "HistoryLog",
+      "description": "Audit trail for a specific property"
+    }
+  }
+}

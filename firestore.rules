@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny Catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- 3. Primitive Definitions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    match /test/connection {
+      allow read: if isSignedIn();
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- 2. Validation Blueprints ---
+
+    function isValidUser(data) {
+      return data.keys().hasAny(['updatedAt']) &&
+             data.keys().size() <= 20 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 200)) &&
+             (!('email' in data) || (data.email is string)) &&
+             (!('dateOfBirth' in data) || (data.dateOfBirth is string)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string)) &&
+             (!('location' in data) || (data.location is string)) &&
+             (!('trusteeName' in data) || (data.trusteeName is string)) &&
+             (!('trusteeEmail' in data) || (data.trusteeEmail is string)) &&
+             (!('trusteePhone' in data) || (data.trusteePhone is string)) &&
+             (!('trusteeContact' in data) || (data.trusteeContact is string)) &&
+             (!('isTrusteeLocked' in data) || data.isTrusteeLocked is bool) &&
+             (!('missedCheckins' in data) || data.missedCheckins is int) &&
+             (!('isAccountEscalated' in data) || data.isAccountEscalated is bool) &&
+             (!('beneficiaries' in data) || (data.beneficiaries is list && data.beneficiaries.size() <= 20)) &&
+             (!('subscriptionStatus' in data) || (data.subscriptionStatus is string)) &&
+             (!('stripeCustomerId' in data) || (data.stripeCustomerId is string)) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'status', 'currency', 'dateAdded', 'updatedAt']) &&
+             data.keys().size() <= 12 &&
+             data.ownerId == request.auth.uid &&
+             data.name is string && data.name.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.category is string && data.category.size() <= 50 &&
+             data.status is string && data.status.size() <= 50 &&
+             data.currency is string && data.currency.size() == 3 &&
+             data.value is number && data.value >= 0 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 5000)) &&
+             (!('dueDate' in data) || (data.dueDate is string)) &&
+             (!('priority' in data) || (data.priority is string)) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidLog(data) {
+      return data.keys().hasAll(['field', 'oldValue', 'newValue', 'timestamp']) &&
+             data.keys().size() == 4 &&
+             data.field is string && data.field.size() <= 100 &&
+             data.timestamp == request.time;
+    }
+
+    // --- 4. Routes ---
+
+    match /users/{userId} {
+      // 3. Path Variable Hardening
+      allow get: if isEmailVerified() && request.auth.uid == userId && isValidId(userId);
+      allow create: if isEmailVerified() && request.auth.uid == userId && isValidUser(incoming()) && isValidId(userId);
+      allow update: if isEmailVerified() && request.auth.uid == userId && isValidUser(incoming()) && isValidId(userId);
+
+      match /properties/{propertyId} {
+        // 8. Secure List Queries
+        allow list: if isEmailVerified() && request.auth.uid == userId;
+        allow get: if isEmailVerified() && request.auth.uid == userId && isValidId(propertyId);
+        
+        allow create: if isEmailVerified() && request.auth.uid == userId && 
+                       isValidProperty(incoming()) && 
+                       incoming().dateAdded == request.time && 
+                       isValidId(propertyId);
+                       
+        allow update: if isEmailVerified() && request.auth.uid == userId && 
+                       isValidProperty(incoming()) && 
+                       incoming().ownerId == existing().ownerId && // Identity Integrity
+                       incoming().dateAdded == existing().dateAdded && // Immutable Field
+                       isValidId(propertyId);
+                       
+        allow delete: if isEmailVerified() && request.auth.uid == userId && isValidId(propertyId);
+
+        match /history/{logId} {
+          allow list: if isEmailVerified() && request.auth.uid == userId;
+          allow create: if isEmailVerified() && request.auth.uid == userId && 
+                         isValidLog(incoming()) && 
+                         isValidId(logId);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "My Possessions",
+  "description": "An Islamic-inspired estate and belongings manager to help you inventory and categorize your assets, debts, and trusts as encouraged in the Sunnah.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": []
+}
